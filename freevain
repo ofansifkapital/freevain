@@ -1,0 +1,233 @@
+#!/usr/bin/env -S sh -c 'exec "$(dirname "$0")/.venv/bin/python" "$0" "$@"'
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Search for a Freenet contract address that starts with a chosen word.
+
+    address = base58( blake3( code_hash[32] || public_key[32] || number[8] ) )
+
+Only the number changes, and it is no secret. freevain never needs, makes or
+shows a secret key. The contract must accept 40 bytes of parameters (the key,
+then the number, lowest byte first) and ignore the last 8.
+"""
+import argparse
+import base64
+import itertools
+import math
+import os
+import struct
+import subprocess
+import sys
+import tempfile
+
+import base58
+from blake3 import blake3
+
+B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+TOP = (1 << 256) - 1
+FLOOR = 1 << 248        # below this, base58 puts a '1' in front
+MAX_SPELLINGS = 4096
+GPU = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cuda", "freevain-gpu")
+
+
+def stop(message):
+    raise SystemExit(f"freevain: {message}")
+
+
+def spellings(word, exact=False):
+    """Every way to write `word` in capitals and small letters that base58 has."""
+    if not word:
+        stop("the word is empty.")
+    choices = []
+    for ch in word:
+        forms = [ch] if exact or not ch.isascii() else sorted({ch.lower(), ch.upper()})
+        valid = [c for c in forms if c in B58]
+        if not valid:
+            stop(f"{ch!r} cannot be in an address. Addresses use only: {B58}")
+        choices.append(valid)
+    if math.prod(map(len, choices)) > MAX_SPELLINGS:
+        stop("the word is too long.")
+    if word[0] == "1":
+        stop("a word that starts with 1 is not supported.")
+    return ["".join(p) for p in itertools.product(*choices)]
+
+
+def ranges_for(words):
+    """Sorted, disjoint (lo, hi) ranges of 32-byte values that start with a word."""
+    found = []
+    for word in words:
+        n = 0
+        for ch in word:
+            n = n * 58 + B58.index(ch)
+        for total in (43, 44):          # a 32-byte value has 43 or 44 characters
+            if total < len(word):
+                continue
+            unit = 58 ** (total - len(word))
+            lo, hi = max(n * unit, FLOOR), min((n + 1) * unit - 1, TOP)
+            if lo <= hi:
+                found.append((lo, hi))
+    if not found:
+        stop("no address can start with this word.")
+    return sorted(found)
+
+
+def read_32_bytes(text, what):
+    """32 bytes written as 64 hex characters or as base58."""
+    try:
+        raw = bytes.fromhex(text) if len(text) == 64 else base58.b58decode(text)
+    except ValueError:
+        raw = b""
+    if len(raw) != 32:
+        stop(f"{what} is not a file, and not 32 bytes in hex or base58: {text}")
+    return raw
+
+
+def read_contract(arg):
+    if not os.path.exists(arg):
+        return read_32_bytes(arg, "the contract")
+    with open(arg, "rb") as f:
+        code = f.read()
+    # Freenet's own tools can put a version in front of the code, which is not
+    # part of the hash. Refuse such a file: its hash would be wrong.
+    if not code.startswith(b"\0asm"):
+        stop(f"{arg} is not a plain .wasm file. Give the .wasm file, or the code hash.")
+    return blake3(code).digest()
+
+
+def read_key(arg):
+    """The public key: a .pub file, the line in it, or 32 bytes in hex/base58."""
+    text = arg
+    if os.path.exists(arg):
+        with open(arg, "rb") as f:
+            text = f.read(65536).decode("ascii", "replace")
+    if "PRIVATE KEY" in text:
+        stop("this is a SECRET key. Give only the public half, the file that ends in .pub.")
+    parts = text.split()
+    if "ssh-ed25519" in parts[:-1]:
+        try:
+            blob = base64.b64decode(parts[parts.index("ssh-ed25519") + 1], validate=True)
+        except ValueError:
+            blob = b""
+        head = b"\0\0\0\x0bssh-ed25519\0\0\0\x20"
+        if not blob.startswith(head) or len(blob) != len(head) + 32:
+            stop("the ssh-ed25519 line is damaged.")
+        return blob[len(head):]
+    if len(parts) != 1:
+        stop("the key must be an ssh-ed25519 public key, or 32 bytes in hex or base58.")
+    return read_32_bytes(parts[0], "the key")
+
+
+def address(code, key, number):
+    """The official BLAKE3, not the code that runs on the card."""
+    digest = blake3(code + key + number.to_bytes(8, "little")).digest()
+    return digest, base58.b58encode(digest).decode()
+
+
+def duration(seconds):
+    for size, name in ((86400 * 365, "years"), (86400, "days"), (3600, "hours"), (60, "minutes")):
+        if seconds >= size:
+            return f"{seconds / size:,.1f} {name}"
+    return f"{seconds:.0f} seconds"
+
+
+def save(folder, name, data):
+    path = os.path.join(folder, name + ".params")
+    with open(path, "wb") as f:
+        f.write(data)
+    return path
+
+
+def main():
+    ap = argparse.ArgumentParser(
+        prog="freevain", description="Search for a Freenet contract address that starts with a word, "
+        "by changing a public number beside an existing public key.")
+    ap.add_argument("word", help="for example: mineral")
+    ap.add_argument("--contract", required=True, help="the .wasm file, or its code hash (hex or base58)")
+    ap.add_argument("--key", required=True, help="the PUBLIC key: a .pub file, its line, hex or base58")
+    ap.add_argument("--count", type=int, default=1, help="how many addresses to find (default 1)")
+    ap.add_argument("--start", type=int, default=0, help="go on from this number (default 0)")
+    ap.add_argument("--exact", action="store_true", help="only this spelling, not any mix of capitals")
+    ap.add_argument("--out", default=".", help="folder for the 40-byte files (default: here)")
+    args = ap.parse_args()
+    if args.count < 1 or not 0 <= args.start < 1 << 64:
+        stop("--count must be 1 or more, and --start from 0 to 2^64 - 1.")
+    if not os.path.isdir(args.out):
+        stop(f"there is no folder {args.out}")
+    if not os.path.exists(GPU):
+        stop("the search program is not built yet. Run: make ARCH=sm_89")
+
+    code, key = read_contract(args.contract), read_key(args.key)
+    words = spellings(args.word, args.exact)
+    ranges = ranges_for(words)
+    expected = (1 << 256) / sum(hi - lo + 1 for lo, hi in ranges)
+    tops = [(lo >> 192, hi >> 192) for lo, hi in ranges]
+    print(f"word          : {args.word} ({len(words)} spellings)")
+    print(f"code hash     : {base58.b58encode(code).decode()}")
+    print(f"public key    : {key.hex()}")
+    print(f"average tries : {expected:,.0f} for each address", flush=True)
+
+    with tempfile.NamedTemporaryFile(suffix=".bin") as f:
+        f.write(struct.pack("<I", len(ranges)))
+        for lo, hi in ranges:
+            f.write(lo.to_bytes(32, "big") + hi.to_bytes(32, "big"))
+        f.flush()
+        # Its own session: Ctrl-C reaches this program only, which then stops
+        # the card in an orderly way.
+        gpu = subprocess.Popen([GPU, code.hex(), key.hex(), f.name, str(args.start)],
+                               stdout=subprocess.PIPE, text=True, start_new_session=True)
+        found, go_on, interrupted = 0, args.start, False
+        live = sys.stdout.isatty()
+
+        def handle(line):
+            nonlocal found, go_on
+            kind, _, rest = line.strip().partition(" ")
+            if kind == "gpu":
+                print(f"card          : {rest}\n", flush=True)
+            elif kind == "next":
+                go_on = int(rest)
+            elif kind == "progress":
+                tried, seconds, go_on_text = rest.split()
+                go_on = int(go_on_text)
+                rate = int(tried) / float(seconds)
+                if live:
+                    print(f"\r\033[K{rate / 1e9:.2f} billion tries a second, {duration(float(seconds))} so far, "
+                          f"average for one address {duration(expected / rate)} ", end="", flush=True)
+            elif kind == "hit":
+                number = int(rest)
+                digest, text = address(code, key, number)
+                top = int.from_bytes(digest[:8], "big")
+                if not any(lo <= top <= hi for lo, hi in tops):
+                    stop(f"ERROR: the card and the check do not agree on number {number}. Do not use it.")
+                if not text.startswith(tuple(words)):
+                    return              # the card compares 8 bytes only: a near miss
+                found += 1
+                go_on = number + 1
+                path = save(args.out, text, key + number.to_bytes(8, "little"))
+                print(("\r\033[K" if live else "") + f"address    : {text}\nnumber     : {number}\n"
+                      f"parameters : {path}\n", flush=True)
+
+        try:
+            while found < args.count:
+                try:
+                    line = gpu.stdout.readline()
+                    if not line:
+                        break
+                    handle(line)
+                except KeyboardInterrupt:
+                    interrupted = True
+                    break
+        finally:
+            gpu.terminate()
+            rest = gpu.communicate()[0]
+        if found < args.count:
+            for line in rest.splitlines():  # what the card still had to say
+                if found < args.count:
+                    handle(line)
+
+    print(f"{'Stopped' if found < args.count else 'Done'}: {found} of {args.count} found. "
+          f"To go on from here, add: --start {go_on}")
+    if found < args.count and not interrupted:
+        return gpu.returncode or 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

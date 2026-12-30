@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-#   make              build the CUDA searcher (cuda/website-vanity-gpu)
+#   make              build the CUDA searchers (freevain-gpu, website-vanity-gpu)
+#   make test-gpu     compare freevain with the official BLAKE3 (needs the card)
 #   make test         host-side BLAKE3 known-answer test (no GPU needed)
 #   make rust         build the CPU website search and mail-vanity (cargo)
 #   make rust-test    run the Rust unit tests
@@ -14,13 +15,17 @@ CXX   ?= g++
 ARCH  ?= sm_120
 PYTHON ?= python3
 
+VAIN_BIN := cuda/freevain-gpu
 GPU_BIN  := cuda/website-vanity-gpu
 TEST_BIN := cuda/test_blake3
 HEADERS  := cuda/ed25519_fast.cuh cuda/blake3_64.cuh
 
-.PHONY: all test rust rust-test venv clean
+.PHONY: all test test-gpu rust rust-test venv clean
 
-all: $(GPU_BIN)
+all: $(VAIN_BIN) $(GPU_BIN)
+
+$(VAIN_BIN): cuda/freevain.cu cuda/blake3_64.cuh
+	$(NVCC) -O3 -arch=$(ARCH) $< -o $@
 
 $(GPU_BIN): cuda/website-vanity.cu $(HEADERS)
 	$(NVCC) -O3 -arch=$(ARCH) $< -o $@
@@ -30,6 +35,9 @@ $(TEST_BIN): cuda/test_blake3.cpp cuda/blake3_64.cuh
 
 test: $(TEST_BIN)
 	./$(TEST_BIN)
+
+test-gpu: $(VAIN_BIN)
+	.venv/bin/python tests/test_freevain.py
 
 rust:
 	cargo build --release
@@ -44,4 +52,4 @@ venv:
 	.venv/bin/pip install -r requirements.txt
 
 clean:
-	rm -f $(GPU_BIN) $(TEST_BIN)
+	rm -f $(VAIN_BIN) $(GPU_BIN) $(TEST_BIN)

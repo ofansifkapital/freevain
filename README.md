@@ -1,3 +1,60 @@
+# freevain
+
+Searches for a [Freenet](https://freenet.org/) contract address that starts with
+a word you choose, in any mix of capitals, on an NVIDIA card.
+
+**It never needs, makes or shows a secret key.** You make a key once, with a tool
+you trust, and give freevain only the public half. freevain then changes a public
+number that stands beside the key:
+
+```
+address = base58( blake3( code_hash[32] || public_key[32] || number[8] ) )
+```
+
+> **Only for contracts that accept 40 bytes of parameters.** The contract must
+> take the 32 bytes of the key and then the number (8 bytes, lowest byte first),
+> and ignore the last 8. The website contracts of Freenet itself, River, Mail and
+> Raven insist on exactly 32 bytes (read in December 2026). So freevain is **of no
+> use for a site that is published with plain `fdev`**.
+
+## Use
+
+```sh
+make ARCH=sm_89          # RTX 40 series; sm_86 for RTX 30, sm_120 for RTX 50
+make venv
+make test-gpu            # optional: compares the card with the official BLAKE3
+
+ssh-keygen -t ed25519 -f my-key        # only if you have no key yet
+./freevain mineral --contract my_contract.wasm --key my-key.pub
+```
+
+It prints the address and the number, and saves the 40 bytes of parameters as
+`<address>.params`. Every result is worked out again on the processor with the
+official BLAKE3 before it is shown.
+
+- `--count 5` finds five addresses, so that you can pick one.
+- `--start N` goes on from a number. freevain prints the one to use when it ends.
+- `--exact` accepts only the spelling you typed.
+- `--contract` also takes the code hash, and `--key` the line of the `.pub` file.
+- Ctrl-C stops the search.
+
+Addresses have no `0`, `O`, `I` or `l`. freevain uses the other form of a letter
+where there is one, and says so if a word is not possible.
+
+The address belongs to one exact contract file. If the contract changes, search
+again.
+
+An RTX 4070 in a laptop tries about 10 billion numbers a second. `mineral` needs
+1.19e12 tries on average, so about 2 minutes. Each further letter makes it about 29 to
+58 times longer.
+
+freevain is a fork of
+[freenet-keygen-cuda](https://github.com/verygeeky/freenet-keygen-cuda), whose
+tools are still here. They work differently and **do make secret keys**. Their
+description follows.
+
+---
+
 # freenet-keygen-cuda
 
 Vanity key grinders for [Freenet](https://freenet.org/). They search for keys

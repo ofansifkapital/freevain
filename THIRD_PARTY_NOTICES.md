@@ -60,8 +60,8 @@ public domain.
 
 ### BLAKE3
 
-`cuda/blake3_64.cuh` implements the BLAKE3 compression function for a single
-64-byte block, following the BLAKE3 specification by Jack O'Connor,
+`cuda/blake3_64.cuh` and `cuda/freevain.cu` implement the BLAKE3 compression
+function for a single block, following the BLAKE3 specification by Jack O'Connor,
 Jean-Philippe Aumasson, Samuel Neves and Zooko Wilcox-O'Hearn. The reference
 implementation is available under CC0-1.0, Apache-2.0, or Apache-2.0 WITH
 LLVM-exception.
@@ -119,7 +119,8 @@ compatible with GPL-3.0-or-later.
 | arrayref | blake3 | BSD-2-Clause |
 | unicode-ident | serde_derive (build only) | (MIT OR Apache-2.0) AND Unicode-3.0 |
 | r-efi | getrandom on UEFI targets only | MIT OR Apache-2.0 OR LGPL-2.1-or-later |
-| base58 (Python) 2.1 | `fn-vanity`, `fn-words` | MIT |
+| base58 (Python) 2.1 | `freevain`, `fn-vanity`, `fn-words` | MIT |
+| blake3 (Python) 1 | `freevain` | CC0-1.0 OR Apache-2.0 |
 | CUDA Toolkit | `cuda/` | NVIDIA EULA; a system library, not distributed here |
 
 To regenerate the Rust part of this table from the lockfiles, run
