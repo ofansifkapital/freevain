@@ -30,6 +30,7 @@ in the current folder. If you have no key yet: `ssh-keygen -t ed25519 -f ~/.ssh/
 
 - `--count 5` finds five addresses, so that you can pick one.
 - `--start N` goes on from a number. freevain prints the one to use when it ends.
+- `--exact` accepts only the spelling you typed. It must be possible: `mineraL`, not `mineral`.
 - Ctrl-C stops the search.
 
 An address has no `0`, `O`, `I` or `l`. Where a letter has another form, freevain uses

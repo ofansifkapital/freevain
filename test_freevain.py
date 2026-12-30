@@ -44,9 +44,10 @@ class Test(unittest.TestCase):
 
     def test_numbers_above_32_bits(self):
         start = (5 << 32) - 5000        # the first launch crosses the border
-        (number, found), = self.search("fros", "--start", str(start)).items()
+        (number, found), = self.search("fros", "--exact", "--start", str(start)).items()
         self.assertGreaterEqual(number, start)
         self.assertEqual(address(number), found)
+        self.assertTrue(found.startswith("fros"))
 
     def test_reference_address(self):   # from the official blake3 crate
         self.assertEqual(address(0x0123456789ABCDEF), "H17fMjqRxhWs7rq1dsZh46t2i23GhPs1zuUrNquccYVp")
@@ -54,6 +55,7 @@ class Test(unittest.TestCase):
     def test_input(self):
         self.assertEqual(len(fv.spellings("mineral")), 32)
         self.assertEqual(fv.spellings("LIO"), ("Lio",))
+        self.assertEqual(fv.spellings("mineraL", exact=True), ("mineraL",))
         self.assertEqual(fv.public_key(LINE), KEY)
         self.assertEqual(fv.public_key(KEY.hex()), KEY)
         self.assertEqual(fv.code_hash(base58.b58encode(CODE).decode()), CODE)
@@ -62,6 +64,7 @@ class Test(unittest.TestCase):
             f.flush()
             self.assertEqual(fv.code_hash(f.name), blake3(b"\0asm rest").digest())
         for check, bad in ((fv.spellings, "a0b"), (fv.spellings, "1ab"), (fv.spellings, "ab"),
+                           (lambda w: fv.spellings(w, exact=True), "mineral"),
                            (fv.public_key, "-----BEGIN OPENSSH PRIVATE KEY-----"),
                            (fv.public_key, LINE[:40]), (fv.public_key, ""), (fv.code_hash, "no-such.wasm")):
             with self.assertRaises(SystemExit):

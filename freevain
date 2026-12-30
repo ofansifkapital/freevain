@@ -24,8 +24,8 @@ GPU = os.path.join(os.path.dirname(os.path.abspath(__file__)), "freevain-gpu")
 SSH = b"\0\0\0\x0bssh-ed25519\0\0\0\x20"    # what stands before the key in a .pub file
 
 
-def spellings(word):
-    forms = [[c for c in sorted({ch.lower(), ch.upper()}) if c in B58] for ch in word]
+def spellings(word, exact=False):
+    forms = [[c for c in sorted({ch} if exact else {ch.lower(), ch.upper()}) if c in B58] for ch in word]
     for ch, valid in zip(word, forms):
         if not valid:
             sys.exit(f"{ch!r} cannot be in an address. Addresses use only: {B58}")
@@ -93,8 +93,9 @@ def main():
     ap.add_argument("--key", required=True, help="the PUBLIC key: a .pub file, its line, hex or base58")
     ap.add_argument("--count", type=int, default=1, help="how many addresses to find (default 1)")
     ap.add_argument("--start", type=int, default=0, help="go on from this number (default 0)")
+    ap.add_argument("--exact", action="store_true", help="only the spelling you typed, not any mix of capitals")
     args = ap.parse_args()
-    code, key, words = code_hash(args.contract), public_key(args.key), spellings(args.word)
+    code, key, words = code_hash(args.contract), public_key(args.key), spellings(args.word, args.exact)
     if not 0 <= args.start < 1 << 63:
         sys.exit("--start is out of range.")
     tops = ranges(words)
