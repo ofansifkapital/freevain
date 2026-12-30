@@ -1,30 +1,17 @@
 # Handoff
 
-Written on commit: bc1aa5f
+Written on commit: 77e149c
 Date: 30 December 2026
-Branch: claude/starting-note
+Branch: claude/number-search
 
-The starting point for the first working session. Everything that has no other mark was read in the source, not run.
+## What freevain is
 
-## What freevain shall be
+A search for Freenet contract addresses that start with a chosen word, in any mix of capitals, on an NVIDIA card. It is a fork of
+[freenet-keygen-cuda](https://github.com/verygeeky/freenet-keygen-cuda). It changes a public number of 8 bytes beside a key that already exists, and never
+handles a secret key: the address is `blake3(code_hash ‖ key ‖ number)`, with the number's lowest byte first.
 
-A search for Freenet contract addresses that start with a chosen word, in any mix of capitals, on an NVIDIA card.
-It is a fork of [freenet-keygen-cuda](https://github.com/verygeeky/freenet-keygen-cuda), and changes how the search works:
-
-| | the original | freevain |
-| --- | --- | --- |
-| changes on each try | a new Ed25519 key | a number of 8 bytes, beside a key that already exists |
-| handles a secret key | yes, and prints it | **never** |
-| the address is | `blake3(code_hash ‖ key)` | `blake3(code_hash ‖ key ‖ number)` |
-
-The owner makes the key once, with `ssh-keygen` or any other tool they trust, and gives freevain only the public half. The number is
-no secret. A faulty search can give a wrong address, which a check shows at once, but never a weak key.
-
-[freenet-vanity-id](https://github.com/TDiffff/freenet-vanity-id) works in this way already, but only on the processor, and for one exact
-spelling. Its layout is the same as ours: the settings of the contract are the 32 bytes of the key, then the number, 8 bytes, lowest byte first.
-
-**The contract must accept 40 bytes of settings, and ignore the last 8.** The website contracts of Freenet itself, River, Mail and Raven insist
-on exactly 32 (read in December 2026), so freevain is of no use for a site that is published with plain `fdev`. The README must say this clearly.
+**The contract must accept 40 bytes of settings, and ignore the last 8.** The website contracts of Freenet itself, River, Mail and Raven insist on exactly 32
+(read in December 2026), so freevain is of no use for a site that is published with plain `fdev`.
 
 ## Rules
 
@@ -34,52 +21,33 @@ on exactly 32 (read in December 2026), so freevain is of no use for a site that 
 - The owner is not a programmer. Use plain language, one question at a time, with full commands and a check that they can see.
 - End each session by rewriting this file and committing it last. It starts with the same three lines: the last commit before it, the date and the branch.
 
-## First: does the card work with this program?
+## Done, and tested on the card
 
-Before any change. Build the original as it is, and search for a short word. It makes a throwaway key: do not use it.
+RTX 4070 Laptop (8 GB, 80 W), driver 550.163.01, CUDA 12.4.
 
-```
-nvidia-smi
-make ARCH=sm_89
-make test
-make venv
-./fn-vanity fros
-```
+- The original builds without a change (`make ARCH=sm_89`), passes its tests, and finds `fros`. Speed: 34 million keys a second.
+- `cuda/freevain.cu` is the new search, `freevain` the command around it, `tests/test_freevain.py` the tests (`make test-gpu ARCH=sm_89`, all 5 pass).
+- Speed: 10.5 billion tries a second with 1 range, 9.5 billion with 64.
+- A full search for `mineral` (code hash `00` to `1f`, key `20` to `3f`) took 3 minutes 36 seconds: number 2050604924213, address
+  `miNERaLvxcijQBdjzYcgK1CdFjebQesSEng3rmg3Mpk`. The average is about 2 minutes.
+- Ctrl-C stops the search, prints the number to go on from, and leaves nothing running.
 
-`sm_89` is the RTX 40 series. Note the speed that it shows. Its author has run it only on an RTX 5090, with about 190 million keys a second.
-Debian 13 has CUDA 12.4 (`nvidia-cuda-toolkit`), which should be enough for `sm_89` (assumed).
+## How it works
 
-## Then: the change
+- The host works out the first block (code hash and key) once. Each try on the card is one compression of the second block.
+- The card compares only the first 8 bytes, so what it reports is a candidate. `freevain` works out the address again with the official `blake3` package. It
+  skips a near miss without a word, and stops with an error if the card and the check do not agree.
+- The card tests itself at each start, with the three reference addresses that were in the first handoff. They are now in the tests.
 
-1. **The hash.** The input has 72 bytes now, so two blocks. The first (code hash and key) is the same for every try: work it out once, on the host, with
-   the flag `CHUNK_START`. Each try is then a single compression of the second block: the number, 56 zero bytes, length 8, flags `CHUNK_END | ROOT`.
-   `cuda/blake3_64.cuh` has the compression, but only for one whole block of 64 bytes.
-2. **The search.** `search_kernel` in `cuda/website-vanity.cu` counts already. Drop the seed, SHA-512 and Ed25519, and hash the counter itself.
-   Give back the number instead of the seed.
-3. **Any mix of capitals.** `fn-words` takes a list of words, turns them into ranges of numbers, and the card looks each hash up in them. So a list of all
-   spellings is enough. Base58 has no `0`, `O`, `I` and `l`: `mineral` has 32 spellings, not 128. A letter that has no valid form at all is an error to report.
-4. **Speed.** Comparing the first 8 bytes of the hash with the ranges, before the rest, refuses nearly every try. Measure before and after.
-5. **In and out.** In: the contract file or its hash, the public key (also as a line of `ssh-keygen`), the word. Out: the number, the 40 bytes as a file, and
-   the address. It should be able to go on from a number, and to look for more than one address, so that the owner can pick one.
-6. **The check.** The host works the address out again with another implementation of Blake3 than the one on the card, and refuses a result that does not fit.
+## Not tested
 
-To ask the owner: whether to remove the old way (`fn-vanity`, `src/`, `ed25519_fast.cuh`) and `mail-vanity`. Recommended: yes, so that no part of freevain makes
-a secret key. The word lists can go too. Keep the licence (GPL 3 or later), the credit to the original, and what `THIRD_PARTY_NOTICES.md` asks for.
+- A real contract file. The tests give the code hash directly. A file that does not start as plain WebAssembly is refused.
+- An address in a real Freenet node, with a contract that accepts 40 bytes.
+- Any other card.
 
-## Values to test with
+## Open
 
-Tested, with the official `blake3` crate. The code hash is the bytes `00` to `1f`, and the key is the bytes `20` to `3f`:
-
-| number | address |
-| --- | --- |
-| 0 | `E36cxd5ERTqEnEPug7wianNeCQdFFMr8szufHz45G6i5` |
-| 1 | `5VhwkpX3KAT8A9c6J5HoPC9TkaVpiaSUCrbWhDGtBa5K` |
-| 81985529216486895 (`0x0123456789abcdef`) | `H17fMjqRxhWs7rq1dsZh46t2i23GhPs1zuUrNquccYVp` |
-
-## How long a search takes
-
-Calculated: `mineral` in any mix of capitals needs 1.19 × 10¹² tries on average. A search can take three times as long, or end at once. At 1 billion tries a second that is 20
-minutes. That speed is a guess for an RTX 4070 in a laptop, from what desktop cards reach on similar work. Measure it.
-
-A word that starts with a letter after `J` in the alphabet of base58 (`123456789A...Za...z`), which includes every lowercase letter, is about 17 times harder than others, because only addresses of 43
-characters can start with it.
+1. **Asked, no answer yet:** whether to remove the old way (`fn-vanity`, `fn-words`, `src/`, `ed25519_fast.cuh`, `website-vanity.cu`), `mail-vanity` and the word lists.
+   Recommended: yes, so that no part of freevain makes a secret key. Keep the licence (GPL 3 or later), the credit to the original, and what
+   `THIRD_PARTY_NOTICES.md` asks for. Then shorten the README, whose second half still describes the old tools.
+2. `make` alone still builds for `sm_120` (RTX 50), which CUDA 12.4 does not know. `make ARCH=sm_89` is needed here.
