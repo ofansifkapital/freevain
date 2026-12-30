@@ -34,7 +34,8 @@ in the current folder. If you have no key yet: `ssh-keygen -t ed25519 -f ~/.ssh/
 - Ctrl-C stops the search.
 
 An address has no `0`, `O`, `I` or `l`. Where a letter has another form, freevain uses
-that. An address belongs to one exact contract file: if the file changes, search again.
+that. It can contain a `1`, but freevain cannot search for a word that starts with one.
+An address belongs to one exact contract file: if the file changes, search again.
 
 ## Speed
 
