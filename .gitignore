@@ -1,6 +1,5 @@
-freevain-gpu
-.venv/
-__pycache__/
+/freevain
+/test_freevain
 
 # Results of a search
 *.params
