@@ -1,5 +1,9 @@
 # Handoff
 
+Written on commit: bc1aa5f
+Date: 30 December 2026
+Branch: claude/starting-note
+
 The starting point for the first working session. Everything that has no other mark was read in the source, not run.
 
 ## What freevain shall be
@@ -28,6 +32,7 @@ on exactly 32 (read in December 2026), so freevain is of no use for a site that 
 - No secret key goes in or comes out, not even in a test.
 - Work on a branch, `claude/<topic>`. The owner pushes and merges. The main branch is `main`.
 - The owner is not a programmer. Use plain language, one question at a time, with full commands and a check that they can see.
+- End each session by rewriting this file and committing it last. It starts with the same three lines: the last commit before it, the date and the branch.
 
 ## First: does the card work with this program?
 
