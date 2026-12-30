@@ -1,20 +1,11 @@
-# Grinder output and logs can contain private seeds. Never commit them.
-*.log
-*.key
-*.seed
-*identity*.json
-
-# Build outputs
-target/
-cuda/website-vanity-gpu
-cuda/freevain-gpu
-cuda/test_blake3
-*.o
-
-# Python
+freevain-gpu
 .venv/
 __pycache__/
-*.pyc
 
 # Results of a search
 *.params
+
+# Secret keys do not belong here
+*.key
+*.pem
+id_*
