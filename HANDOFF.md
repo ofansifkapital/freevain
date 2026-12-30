@@ -1,6 +1,6 @@
 # Handoff
 
-Written on commit: 9f31230
+Written on commit: f8fa72e
 Date: 30 December 2026
 Branch: claude/number-search
 
@@ -37,3 +37,11 @@ Finished and tested on an RTX 4070 Laptop with CUDA 12.4: `make`, then `make tes
 
 - A real contract file, and an address in a real Freenet node.
 - Any other card.
+
+## Open
+
+1. The owner leans towards one language, C++, without Python. **Asked, no answer yet.** Debian 13 has no `libblake3-dev` (only testing and unstable do), but it has
+   `b3sum`, the official BLAKE3 as a command. The C++ program can run it for the contract's hash and for the check of each result. In Qubes, it must be installed in the
+   template, not in this qube.
+2. The owner wants to watch one `--exact` search on this card. It cannot be `mineral`, which has a small `l`: `mineraL` works, about 1 hour on average. Only while
+   the owner is at the computer.
