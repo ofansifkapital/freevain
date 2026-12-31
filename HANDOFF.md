@@ -1,11 +1,35 @@
 # Handoff
 
-Written on commit: 009752a
+Written on commit: aa56c5a
 Date: 31 December 2026
-Branch: claude/all-cpp
+Branch: claude/review-notes
 
 What freevain is, and which contracts it works for: see `README.md`. The rewrite in C++ is done and tested: one program, `freevain`, built from `freevain.cu`,
-and a test, `test_freevain.cpp`. **Next, the owner looks at `claude/all-cpp`, pushes it and merges it.** No other job is decided.
+and a test, `test_freevain.cpp`. It is merged. After that, another session reviewed the code by reading it, on a computer without a card. It found nothing that gives a wrong
+address, and changed no code. **Next: the two points under "Worth fixing".**
+
+## From the review
+
+Line numbers are those of commit aa56c5a.
+
+### Worth fixing
+
+1. **A failed launch goes unnoticed** (`freevain.cu:113`). A kernel launch returns no error. NVIDIA's guide says to call `cudaGetLastError()` right after it, and the code does not.
+   If a launch fails in the middle of a search, 2^31 numbers count as tried and were not. If it fails in the self-test, the message blames the card, even when the program was
+   only built for another card. Fix: `CHECK(cudaGetLastError());` right after the launch in `Search::launch`.
+2. **Freenet's packaged contract files are refused** (`freevain.cu:240`). `to_bytes_versioned` in freenet-stdlib puts 40 bytes before the contract: the version (8 bytes, highest
+   first), then the code hash (32). `code_hash` sees no `\0asm` at the start and says "This is not a .wasm file or a code hash". First find out whether `fdev build` writes this
+   format: that is likely, but not confirmed. If so, skip the 40 bytes, because the code hash is of the plain wasm only, and add a test. If not, leave it.
+
+### Optional, the owner decides
+
+3. **A crash loses the place** (`freevain.cu:353`). The number to go on from is printed only at a normal end. The progress line could show it too.
+4. **The Ctrl-C test can fail for no real reason** (`test_freevain.cpp:87`). It needs the card to start and finish its first launch within 2 seconds.
+
+### Checked, no need to repeat
+
+With a separate BLAKE3 in Python, not in the repository: the message order in `compress`, the values in the self-test, the addresses in the test, the list of 35 numbers for `Cat`
+(complete), and the ranges with 100,000 random addresses (none missed). The formula for the address is the same as in the source of freenet-stdlib, read on 31 December 2026.
 
 ## Rules
 
@@ -20,7 +44,7 @@ and a test, `test_freevain.cpp`. **Next, the owner looks at `claude/all-cpp`, pu
 ## First
 
 ```
-git log --oneline -3 main        # has the owner merged claude/all-cpp?
+git log --oneline -3 main        # has the owner merged claude/review-notes?
 b3sum --version                  # the owner installs it in the qube's template; Debian 13 has 1.8.1
 make && make test                # ends with: All tests passed
 ```
