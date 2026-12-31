@@ -355,7 +355,8 @@ int main(int argc,char **argv){
     if(screen){
       const double seconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-began).count();
       const double rate=(next-base)/seconds;
-      printf("%s%.1f billion tries a second, %.1f minutes so far, %.1f on average ",clear,rate/1e9,seconds/60,average/rate/60);
+      // Below 80 characters even after days: a line that wraps cannot be cleared.
+      printf("%s%.1f billion/s, %.1f minutes (average %.1f), --start %llu ",clear,rate/1e9,seconds/60,average/rate/60,go_on);
       fflush(stdout);
     }
   }

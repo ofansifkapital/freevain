@@ -30,7 +30,7 @@ It prints the address and the number, and saves the 40 bytes as `<address>.param
 in the current folder. If you have no key yet: `ssh-keygen -t ed25519 -f ~/.ssh/my-key`.
 
 - `--count 5` finds five addresses, so that you can pick one.
-- `--start N` goes on from a number. freevain prints the one to use when it ends.
+- `--start N` goes on from a number. freevain shows the one to use while it runs, and when it ends.
 - `--exact` accepts only the spelling you typed. It must be possible: `mineraL`, not `mineral`.
 - Ctrl-C stops the search.
 
