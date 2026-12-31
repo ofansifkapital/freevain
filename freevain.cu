@@ -111,6 +111,7 @@ struct Search {
   std::vector<u64> launch(u64 start,u32 blocks){
     CHECK(cudaMemset(hits,0,sizeof(u32)));
     search<<<blocks,THREADS>>>(cv,start,range,n,map,hits);
+    CHECK(cudaGetLastError());                             // a launch returns no error itself
     u32 count; CHECK(cudaMemcpy(&count,&hits->count,sizeof(u32),cudaMemcpyDeviceToHost));
     if(count>MAX_HITS) die("Too many matches: the word is too short.");
     std::vector<u32> offset(count);
