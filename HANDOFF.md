@@ -1,12 +1,13 @@
 # Handoff
 
-Written on commit: aa56c5a
+Written on commit: 4d15f2b
 Date: 31 December 2026
 Branch: claude/review-notes
 
 What freevain is, and which contracts it works for: see `README.md`. The rewrite in C++ is done and tested: one program, `freevain`, built from `freevain.cu`,
-and a test, `test_freevain.cpp`. It is merged. After that, another session reviewed the code by reading it, on a computer without a card. It found nothing that gives a wrong
-address, and changed no code. **Next: the two points under "Worth fixing".**
+and a test, `test_freevain.cpp`. It also works in a real Freenet node, see below. **freevain is ready for use.**
+Another session then reviewed the code by reading it, on a computer without a card. It found nothing that gives a wrong address, and changed no code.
+**Next: the two points under "Worth fixing".**
 
 ## From the review
 
@@ -67,6 +68,20 @@ If one of these is not so, tell the owner before going on.
 - Ctrl-C in a terminal, six times while results came in: the number to go on from was right each time.
 - Without `b3sum`, without a card, and in a folder that cannot be written: a clear message and exit code 1.
 
+## Tested in Freenet, on 31 December 2026
+
+With Freenet 1.0.2, the program that its developers publish, as a private network of two nodes on one computer. The contract was a real one for a website, which accepts the
+key and the number, and the key was made for the test.
+
+- freevain found an address with `Cat` in 0.7 seconds, while a long search ran on the same card.
+- The website was published there on one node. Both nodes served it, and the owner saw it in a browser through the other one. With one letter changed, the node gave an error.
+- For number 0, freevain worked out the address that Freenet already used for that contract and key.
+
+## One long search, on 31 December 2026
+
+`mineraL --exact`, with the test values: `mineraLwimuBLq4APpXjpp4RDzpYeR9VReLUi5sbukx`, number 20726018768271, after 33 minutes. The average is about 1 hour, so this was luck.
+The Python packages `blake3` and `base58` give the same address. The speed was 10.5 to 10.8 billion tries a second, and the card stayed at 77 °C or below.
+
 ## Speed, measured with the 32 spellings of `mineral` on an RTX 4070 Laptop, CUDA 12.4
 
 C++ against Python, three runs of 10 seconds each, in turn: 10.70 and 10.73 billion tries a second on average, the same within the noise. Tried earlier, on the same search:
@@ -81,6 +96,6 @@ C++ against Python, three runs of 10 seconds each, in turn: 10.70 and 10.73 bill
 
 ## Not tested
 
-- A real contract file, and an address in a real Freenet node.
+- An address on the real Freenet network.
 - Any other card.
-- One long `--exact` search. The owner wants to watch one: `mineraL`, about 1 hour on average. Plain `mineral` is impossible with `--exact`.
+- A search of many hours.
