@@ -3,20 +3,16 @@
 NVCC ?= nvcc
 ARCH ?= native
 
-all: freevain-gpu .venv
-
-freevain-gpu: freevain.cu
+freevain: freevain.cu
 	$(NVCC) -O3 -arch=$(ARCH) $< -o $@
 
-.venv: requirements.txt
-	python3 -m venv $@
-	$@/bin/pip install -q -r $<
-	touch $@
+test_freevain: test_freevain.cpp
+	$(CXX) -std=c++17 -O1 -Wall $< -o $@
 
-test: all
-	.venv/bin/python test_freevain.py
+test: freevain test_freevain
+	./test_freevain
 
 clean:
-	rm -rf freevain-gpu .venv
+	rm -f freevain test_freevain
 
-.PHONY: all test clean
+.PHONY: test clean

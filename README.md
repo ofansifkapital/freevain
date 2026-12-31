@@ -17,7 +17,8 @@ in December 2026), so freevain is **of no use for a site published with plain `f
 
 ## Use
 
-You need Linux, an NVIDIA card, the CUDA Toolkit (`nvcc`) and Python 3 with `venv`.
+You need Linux, an NVIDIA card, the CUDA Toolkit (`nvcc`) and `b3sum`, the official
+BLAKE3 program (on Debian: `sudo apt install b3sum`).
 
 ```sh
 make
@@ -45,8 +46,8 @@ or 58 times longer.
 
 ## Checks
 
-At each start, the card must find three known numbers. The processor then works out
-every result again with the official BLAKE3, and refuses one that does not fit.
+At each start, the card must find three known numbers. Every result is then worked out
+again with `b3sum`, and refused if it does not fit.
 
 ## Credits and licence
 
