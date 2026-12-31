@@ -1,8 +1,9 @@
 # Handoff
 
-Written on commit: 01f9f63
+Written on commit: 6ebec6f
 Date: 31 December 2026
-Branch: claude/progress-number
+Branch: claude/tests-in-handoff
+Tests: `make test` on commit 6ebec6f, built fresh, RTX 4070 Laptop: All tests passed (25 of 25)
 
 What freevain is, and which contracts it works for: see `README.md`. The rewrite in C++ is done and tested: one program, `freevain`, built from `freevain.cu`,
 and a test, `test_freevain.cpp`. It also works in a real Freenet node, see below. **freevain is ready for use.**
@@ -43,12 +44,14 @@ With a separate BLAKE3 in Python, not in the repository: the message order in `c
 - Work on a branch, `claude/<topic>`. The owner pushes and merges. The main branch is `main`.
 - The owner is not a programmer. Use plain language, one question at a time, with full commands and a check that they can see.
 - Leave no search running on the card. Look with `pgrep -x freevain`. A long search only while the owner is at the computer.
-- End each session by rewriting this file and committing it last. It starts with the same three lines: the last commit before it, the date and the branch.
+- End each session by rewriting this file and committing it last. It starts with the same four lines: the last commit before it, the date, the branch and the tests.
+- After the work on each branch, run `make test` on the last commit that changes code, and write the result in the "Tests" line: the commit, the card, and how many passed.
+  If a test failed or was not run, say so there.
 
 ## First
 
 ```
-git log --oneline -3 main        # has the owner merged claude/progress-number?
+git log --oneline -3 main        # has the owner merged claude/tests-in-handoff?
 b3sum --version                  # the owner installs it in the qube's template; Debian 13 has 1.8.1
 make && make test                # ends with: All tests passed
 ```
