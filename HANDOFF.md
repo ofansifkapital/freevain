@@ -1,13 +1,13 @@
 # Handoff
 
-Written on commit: 1bb22b0
+Written on commit: 01f9f63
 Date: 31 December 2026
-Branch: claude/review-fixes
+Branch: claude/progress-number
 
 What freevain is, and which contracts it works for: see `README.md`. The rewrite in C++ is done and tested: one program, `freevain`, built from `freevain.cu`,
 and a test, `test_freevain.cpp`. It also works in a real Freenet node, see below. **freevain is ready for use.**
 Another session then reviewed the code by reading it, on a computer without a card. It found nothing that gives a wrong address.
-The two points that it called worth fixing are done, see "Fixed". **Next: nothing that must be done. The owner decides about the two optional points.**
+The two points that it called worth fixing are done, see "Fixed". **Next: nothing that must be done. The owner decides about the one optional point.**
 
 ## From the review
 
@@ -22,9 +22,12 @@ Line numbers are those of commit aa56c5a, before the fixes.
    file, and neither does Freenet. The test uses a small made-up file. A real contract from Freenet, with the 40 bytes put before it by hand, gave the same address as without them.
    No file made by running `fdev build` itself was tried: `fdev` is not installed here.
 
+3. **The progress line shows the number to go on from.** So it stays on the screen if freevain stops suddenly. It does not help if the whole computer stops. Checked by
+   killing a search with `timeout -s KILL` and going on from the number shown: it found the known address. The line must stay below 80 characters, because a line that wraps
+   cannot be cleared and would fill the screen. With 5-digit minutes and the highest number it has 79. `make test` does not cover this.
+
 ### Optional, the owner decides
 
-3. **A crash loses the place** (`freevain.cu:353`). The number to go on from is printed only at a normal end. The progress line could show it too.
 4. **The Ctrl-C test can fail for no real reason** (`test_freevain.cpp:87`). It needs the card to start and finish its first launch within 2 seconds.
 
 ### Checked, no need to repeat
@@ -45,7 +48,7 @@ With a separate BLAKE3 in Python, not in the repository: the message order in `c
 ## First
 
 ```
-git log --oneline -3 main        # has the owner merged claude/review-fixes?
+git log --oneline -3 main        # has the owner merged claude/progress-number?
 b3sum --version                  # the owner installs it in the qube's template; Debian 13 has 1.8.1
 make && make test                # ends with: All tests passed
 ```
