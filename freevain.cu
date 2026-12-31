@@ -237,8 +237,11 @@ static string bytes32(const std::vector<string> &parts,const char *what){
 }
 
 static string code_hash(const string &arg){
+  const string wasm("\0asm",4);
   string data=read(arg);
-  return data.compare(0,4,string("\0asm",4))==0 ? blake3(data) : bytes32(split(data),"a .wasm file or a code hash");
+  // fdev build puts 40 bytes before the code: the version, always 0, and the code hash.
+  if(data.compare(0,8,string(8,'\0'))==0&&data.find(wasm,40)==40) data.erase(0,40);
+  return data.compare(0,4,wasm)==0 ? blake3(data) : bytes32(split(data),"a .wasm file or a code hash");
 }
 
 static string public_key(const string &arg){
@@ -288,7 +291,8 @@ static const char USAGE[]=
   "The contract must accept 40 bytes of parameters (the key, then the number,\n"
   "lowest byte first) and ignore the last 8. No secret key is needed or made.\n\n"
   "  WORD                 for example: mineral\n"
-  "  --contract CONTRACT  the .wasm file, or its code hash (hex or base58)\n"
+  "  --contract CONTRACT  the .wasm file, the file that fdev build makes from it,\n"
+  "                       or the code hash (hex or base58)\n"
   "  --key KEY            the PUBLIC key: a .pub file, its line, hex or base58\n"
   "  --count N            how many addresses to find (default 1)\n"
   "  --start N            go on from this number (default 0)\n"

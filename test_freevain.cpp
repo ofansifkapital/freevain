@@ -68,6 +68,7 @@ int main(){
   fs::current_path(folder);
   std::ofstream("key.pub")<<LINE<<"\n";
   std::ofstream("contract.wasm",std::ios::binary)<<string("\0asm rest",9);
+  std::ofstream("packaged",std::ios::binary)<<string(8,'\0')+string(32,'h')+string("\0asm rest",9);
 
   Found cat=search("Cat --count 35"+BOTH);
   string numbers; for(auto &f:cat) numbers+=std::to_string(f.first)+" ";
@@ -81,8 +82,8 @@ int main(){
     ==Found{{2050604924213,"miNERaLvxcijQBdjzYcgK1CdFjebQesSEng3rmg3Mpk"}},"mineral");
   check(search("H17f --start 81985529216486895 --key 3ARMH9zfVCnU2TKiphU4xcEyWdA45fc1sjKEtYMdf3gr --contract "+CODE)
     ==Found{{81985529216486895,"H17fMjqRxhWs7rq1dsZh46t2i23GhPs1zuUrNquccYVp"}},"a very high number, and a word with 1");
-  check(search("cat --contract contract.wasm --key "+KEY)
-    ==Found{{1590,"Cat7ZHaC6Ty6BLrkLNsAwfpbCBUJY1HW9FVxv1whxYRW"}},"a contract file");
+  for(string file:{"contract.wasm","packaged"}) check(search("cat --contract "+file+" --key "+KEY)
+    ==Found{{1590,"Cat7ZHaC6Ty6BLrkLNsAwfpbCBUJY1HW9FVxv1whxYRW"}},"a contract file: "+file);
 
   int code; string out=run("timeout -s INT 2 ","zzzzzzzzzz --start 5000"+BOTH,code);   // 124 is from timeout
   size_t at=out.find("0 found. To go on from here, add: --start ");
