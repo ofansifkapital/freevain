@@ -1,26 +1,26 @@
 # Handoff
 
-Written on commit: 4d15f2b
+Written on commit: 1bb22b0
 Date: 31 December 2026
-Branch: claude/review-notes
+Branch: claude/review-fixes
 
 What freevain is, and which contracts it works for: see `README.md`. The rewrite in C++ is done and tested: one program, `freevain`, built from `freevain.cu`,
 and a test, `test_freevain.cpp`. It also works in a real Freenet node, see below. **freevain is ready for use.**
-Another session then reviewed the code by reading it, on a computer without a card. It found nothing that gives a wrong address, and changed no code.
-**Next: the two points under "Worth fixing".**
+Another session then reviewed the code by reading it, on a computer without a card. It found nothing that gives a wrong address.
+The two points that it called worth fixing are done, see "Fixed". **Next: nothing that must be done. The owner decides about the two optional points.**
 
 ## From the review
 
-Line numbers are those of commit aa56c5a.
+Line numbers are those of commit aa56c5a, before the fixes.
 
-### Worth fixing
+### Fixed on 31 December 2026
 
-1. **A failed launch goes unnoticed** (`freevain.cu:113`). A kernel launch returns no error. NVIDIA's guide says to call `cudaGetLastError()` right after it, and the code does not.
-   If a launch fails in the middle of a search, 2^31 numbers count as tried and were not. If it fails in the self-test, the message blames the card, even when the program was
-   only built for another card. Fix: `CHECK(cudaGetLastError());` right after the launch in `Search::launch`.
-2. **Freenet's packaged contract files are refused** (`freevain.cu:240`). `to_bytes_versioned` in freenet-stdlib puts 40 bytes before the contract: the version (8 bytes, highest
-   first), then the code hash (32). `code_hash` sees no `\0asm` at the start and says "This is not a .wasm file or a code hash". First find out whether `fdev build` writes this
-   format: that is likely, but not confirmed. If so, skip the 40 bytes, because the code hash is of the plain wasm only, and add a test. If not, leave it.
+1. **A failed launch is noticed.** `Search::launch` calls `cudaGetLastError()` right after the launch. Checked with a program built for another card (`ARCH=sm_90`): before,
+   "this card gives wrong results"; now, "no kernel image is available for execution on the device". `make test` does not cover this. The speed is the same.
+2. **The contract file that `fdev build` makes is accepted.** The source of fdev 0.3.346 (Freenet 1.0.2) confirms the format: `get_versioned_contract` in `build.rs` calls
+   `to_bytes_versioned`, which puts 40 bytes before the code: the version (8 bytes, always 0) and the code hash (32). `code_hash` skips them. It does not compare the hash in the
+   file, and neither does Freenet. The test uses a small made-up file. A real contract from Freenet, with the 40 bytes put before it by hand, gave the same address as without them.
+   No file made by running `fdev build` itself was tried: `fdev` is not installed here.
 
 ### Optional, the owner decides
 
@@ -45,7 +45,7 @@ With a separate BLAKE3 in Python, not in the repository: the message order in `c
 ## First
 
 ```
-git log --oneline -3 main        # has the owner merged claude/review-notes?
+git log --oneline -3 main        # has the owner merged claude/review-fixes?
 b3sum --version                  # the owner installs it in the qube's template; Debian 13 has 1.8.1
 make && make test                # ends with: All tests passed
 ```
